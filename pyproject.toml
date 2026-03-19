@@ -1,0 +1,26 @@
+[project]
+name = "openclaw-audio-service"
+version = "0.1.0"
+description = "OpenAI-compatible TTS and Whisper API service for OpenClaw on Apple Silicon with MLX models."
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "fastapi>=0.116.0",
+    "uvicorn>=0.35.0",
+    "python-multipart>=0.0.20",
+    "python-dotenv>=1.1.0",
+    "soundfile>=0.13.1",
+    "numpy>=2.0.0",
+    "mlx-audio>=0.3.0",
+    "mlx-whisper>=0.4.2",
+]
+
+[project.scripts]
+openclaw-audio-service = "openclaw_audio_service.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["openclaw_audio_service"]

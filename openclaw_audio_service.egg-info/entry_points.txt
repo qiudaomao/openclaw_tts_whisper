@@ -1,0 +1,2 @@
+[console_scripts]
+openclaw-audio-service = openclaw_audio_service.__main__:main
