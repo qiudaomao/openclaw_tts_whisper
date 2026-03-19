@@ -3,7 +3,7 @@ curl http://127.0.0.1:8000/v1/audio/speech \
   -H 'Authorization: Bearer hello' \
   -d '{
     "model": "tts-1",
-    "input": "你好，这是一段测试语音。",
+    "input": "如果你最近已经听到我正常发声，那当前配置就是通的",
     "voice": "alloy",
     "response_format": "wav"
   }' \

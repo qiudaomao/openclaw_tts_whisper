@@ -2,15 +2,27 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class SpeechRequest(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
     model: str | None = None
-    input: str = Field(min_length=1)
+    input: str | None = Field(default=None, min_length=1)
+    text: str | None = Field(default=None, min_length=1)
+    message: str | None = Field(default=None, min_length=1)
     voice: str | None = None
-    response_format: Literal["wav", "flac", "ogg", "pcm"] = "wav"
+    response_format: str = "wav"
     speed: float = Field(default=1.0, gt=0.0, le=4.0)
+
+    @model_validator(mode="after")
+    def validate_text_source(self) -> "SpeechRequest":
+        if not self.input:
+            self.input = self.text or self.message
+        if not self.input:
+            raise ValueError("One of 'input', 'text', or 'message' is required.")
+        return self
 
 
 class TranscriptWord(BaseModel):

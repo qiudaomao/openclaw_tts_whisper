@@ -51,12 +51,25 @@ class TTSBackend:
         response_format: str = "wav",
         speed: float = 1.0,
     ) -> SpeechResult:
-        del voice, speed
         model = self._ensure_model()
-        audio, sample_rate = self._generate_waveform(model=model, text=text)
-        return encode_audio(audio=audio, sample_rate=sample_rate, response_format=response_format)
+        audio, sample_rate = self._generate_waveform(
+            model=model,
+            text=text,
+            voice=voice or settings.default_voice,
+            speed=speed,
+            lang_code=settings.default_lang_code,
+        )
+        normalized_format = normalize_response_format(response_format)
+        return encode_audio(audio=audio, sample_rate=sample_rate, response_format=normalized_format)
 
-    def _generate_waveform(self, model: Any, text: str) -> tuple[np.ndarray, int]:
+    def _generate_waveform(
+        self,
+        model: Any,
+        text: str,
+        voice: str,
+        speed: float,
+        lang_code: str,
+    ) -> tuple[np.ndarray, int]:
         try:
             from mlx_audio.tts.generate import generate_audio
         except ImportError as exc:
@@ -70,6 +83,9 @@ class TTSBackend:
         result = generate_audio(
             model=model,
             text=text,
+            voice=voice,
+            speed=speed,
+            lang_code=lang_code,
             file_prefix=str(file_prefix),
             audio_format="wav",
             join_audio=True,
@@ -171,3 +187,14 @@ def ensure_temp_dir() -> Path:
     path = Path(settings.temp_dir)
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def normalize_response_format(response_format: str) -> str:
+    normalized = response_format.lower()
+    aliases = {
+        "wave": "wav",
+        "mp3": "wav",
+        "aac": "wav",
+        "opus": "ogg",
+    }
+    return aliases.get(normalized, normalized)

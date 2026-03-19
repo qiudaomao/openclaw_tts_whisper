@@ -44,6 +44,24 @@ class AudioServiceTests(unittest.TestCase):
         self.assertEqual(response.headers["content-type"], "audio/wav")
         self.assertEqual(response.content, b"RIFFdemo")
 
+    def test_speech_endpoint_accepts_text_alias(self) -> None:
+        with patch(
+            "openclaw_audio_service.app.tts_backend.synthesize",
+            return_value=type(
+                "SpeechResult",
+                (),
+                {"audio": b"RIFFdemo", "media_type": "audio/wav", "extension": "wav"},
+            )(),
+        ) as synthesize:
+            response = self.client.post(
+                "/v1/audio/speech",
+                json={"model": "tts-1", "text": "hello world", "response_format": "mp3"},
+                headers=self.headers,
+            )
+
+        self.assertEqual(response.status_code, 200)
+        synthesize.assert_called_once()
+
     def test_transcription_verbose_json(self) -> None:
         raw = {
             "text": "hello world",

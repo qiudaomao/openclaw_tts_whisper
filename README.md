@@ -46,6 +46,8 @@ OPENCLAW_AUDIO_API_KEY=your-token
 OPENCLAW_AUDIO_PORT=8000
 OPENCLAW_TTS_MODEL=mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16
 OPENCLAW_WHISPER_MODEL=mlx-community/whisper-large-v3-mlx
+OPENCLAW_TTS_VOICE=alloy
+OPENCLAW_TTS_LANG_CODE=zh
 ```
 
 之后直接启动即可，无需额外 `export`。
@@ -102,6 +104,7 @@ curl http://127.0.0.1:8000/v1/audio/speech \
 - `model` 字段为兼容字段，服务内部仍会路由到 `OPENCLAW_TTS_MODEL`
 - 当前稳定支持 `wav`、`flac`、`ogg`、`pcm`
 - `voice`/`speed` 会被接收并保留兼容性，其中 `Qwen3-TTS Base` 暂未映射到多个预置音色
+- `OPENCLAW_TTS_LANG_CODE` 可以固定底层生成语言提示，中文建议 `zh`
 
 ### 2. Whisper 转写
 
@@ -142,6 +145,31 @@ http://127.0.0.1:8000/v1
 
 - TTS 使用 `/audio/speech`
 - Whisper 使用 `/audio/transcriptions`
+
+如果你想让 OpenClaw 走本地 `whisper-cli` 风格调用，也可以使用包装脚本 [openclaw_whisper_cli.py](/Users/zfu/proj/tts_whisper/scripts/openclaw_whisper_cli.py)。
+
+示例：
+
+```bash
+source .venv/bin/activate
+python scripts/openclaw_whisper_cli.py tests/speech.wav
+```
+
+支持的常用参数：
+
+```bash
+python scripts/openclaw_whisper_cli.py \
+  --api-url http://127.0.0.1:8000 \
+  --api-key hello \
+  --language zh \
+  tests/speech.wav
+```
+
+翻译到英文：
+
+```bash
+python scripts/openclaw_whisper_cli.py --translate tests/speech.wav
+```
 
 ## 已知限制
 
