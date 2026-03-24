@@ -35,12 +35,18 @@ def healthz() -> dict[str, str]:
 
 @app.post("/v1/audio/speech", dependencies=[Depends(require_api_key)])
 def create_speech(payload: SpeechRequest) -> Response:
+    backend_model_name = resolve_tts_model_name(payload.model)
     try:
         speech = tts_backend.synthesize(
             text=payload.input,
             voice=payload.voice or settings.default_voice,
             response_format=payload.response_format,
             speed=payload.speed,
+            model_name=backend_model_name,
+            instruct=payload.instruct,
+            use_ref=payload.use_ref,
+            ref_audio=payload.ref_audio,
+            ref_text=payload.ref_text,
         )
     except DependencyUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -49,9 +55,24 @@ def create_speech(payload: SpeechRequest) -> Response:
 
     headers = {
         "Content-Disposition": f'inline; filename="speech.{speech.extension}"',
-        "X-Model-Name": payload.model or settings.tts_model,
+        "X-Model-Name": backend_model_name,
     }
     return Response(content=speech.audio, media_type=speech.media_type, headers=headers)
+
+
+def resolve_tts_model_name(requested_model: str | None) -> str:
+    if not requested_model:
+        return settings.tts_model
+
+    normalized = requested_model.strip()
+    compatibility_aliases = {
+        "tts-1",
+        "tts-1-hd",
+        "gpt-4o-mini-tts",
+    }
+    if normalized in compatibility_aliases:
+        return settings.tts_model
+    return normalized
 
 
 @app.post("/v1/audio/transcriptions", dependencies=[Depends(require_api_key)])

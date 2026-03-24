@@ -48,6 +48,8 @@ OPENCLAW_TTS_MODEL=mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16
 OPENCLAW_WHISPER_MODEL=mlx-community/whisper-large-v3-mlx
 OPENCLAW_TTS_VOICE=alloy
 OPENCLAW_TTS_LANG_CODE=zh
+OPENCLAW_TTS_REF_AUDIO=/absolute/path/to/ref.wav
+OPENCLAW_TTS_REF_TEXT=
 ```
 
 之后直接启动即可，无需额外 `export`。
@@ -105,6 +107,25 @@ curl http://127.0.0.1:8000/v1/audio/speech \
 - 当前稳定支持 `wav`、`flac`、`ogg`、`pcm`
 - `voice`/`speed` 会被接收并保留兼容性，其中 `Qwen3-TTS Base` 暂未映射到多个预置音色
 - `OPENCLAW_TTS_LANG_CODE` 可以固定底层生成语言提示，中文建议 `zh`
+- 如果设置了 `OPENCLAW_TTS_REF_AUDIO` 且文件存在，服务会自动把它作为默认参考音频传给 TTS 模型
+- 如果同时设置了 `OPENCLAW_TTS_REF_TEXT`，会直接使用这段参考文本；否则底层可能会尝试用 Whisper 转写参考音频
+- 如果请求里传了真正的模型名，例如 `mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit`，服务会优先使用该模型而不是 `.env` 里的默认模型
+- 对 `VoiceDesign` 模型，默认不会附带 `ref_audio/ref_text`；请改用 `instruct` 描述音色与风格，必要时也可以显式传 `use_ref=true`
+
+`VoiceDesign` 示例：
+
+```bash
+curl http://127.0.0.1:8000/v1/audio/speech \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "model": "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit",
+    "input": "你好，欢迎来到今天的节目。",
+    "instruct": "温柔、清晰、偏成熟的女声，语速自然，适合播客开场",
+    "use_ref": false,
+    "response_format": "wav"
+  }' \
+  --output speech.wav
+```
 
 ### 2. Whisper 转写
 

@@ -24,6 +24,8 @@ class Settings:
     )
     default_voice: str = os.getenv("OPENCLAW_TTS_VOICE", "alloy")
     default_lang_code: str = os.getenv("OPENCLAW_TTS_LANG_CODE", "zh")
+    default_ref_audio: str | None = os.getenv("OPENCLAW_TTS_REF_AUDIO")
+    default_ref_text: str | None = os.getenv("OPENCLAW_TTS_REF_TEXT")
     default_audio_format: str = os.getenv("OPENCLAW_TTS_RESPONSE_FORMAT", "wav")
     temp_dir: str = os.getenv("OPENCLAW_AUDIO_TMPDIR", "/tmp/openclaw-audio-service")
     sample_rate: int = int(os.getenv("OPENCLAW_TTS_SAMPLE_RATE", "24000"))

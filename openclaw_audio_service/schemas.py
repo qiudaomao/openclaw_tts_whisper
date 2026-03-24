@@ -13,6 +13,10 @@ class SpeechRequest(BaseModel):
     text: str | None = Field(default=None, min_length=1)
     message: str | None = Field(default=None, min_length=1)
     voice: str | None = None
+    instruct: str | None = None
+    use_ref: bool | None = None
+    ref_audio: str | None = None
+    ref_text: str | None = None
     response_format: str = "wav"
     speed: float = Field(default=1.0, gt=0.0, le=4.0)
 

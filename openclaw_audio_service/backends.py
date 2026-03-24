@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import io
 import tempfile
 from dataclasses import dataclass
@@ -28,11 +29,11 @@ class TTSBackend:
     def __init__(self, model_name: str | None = None, sample_rate: int | None = None) -> None:
         self.model_name = model_name or settings.tts_model
         self.sample_rate = sample_rate or settings.sample_rate
-        self._model: Any | None = None
+        self._models: dict[str, Any] = {}
 
-    def _ensure_model(self) -> Any:
-        if self._model is not None:
-            return self._model
+    def _ensure_model(self, model_name: str) -> Any:
+        if model_name in self._models:
+            return self._models[model_name]
 
         try:
             from mlx_audio.tts.utils import load_model
@@ -41,8 +42,9 @@ class TTSBackend:
                 "mlx-audio is not installed. Run `pip install -e .` first."
             ) from exc
 
-        self._model = load_model(self.model_name)
-        return self._model
+        model = load_model(model_name)
+        self._models[model_name] = model
+        return model
 
     def synthesize(
         self,
@@ -50,14 +52,29 @@ class TTSBackend:
         voice: str | None = None,
         response_format: str = "wav",
         speed: float = 1.0,
+        model_name: str | None = None,
+        instruct: str | None = None,
+        use_ref: bool | None = None,
+        ref_audio: str | None = None,
+        ref_text: str | None = None,
     ) -> SpeechResult:
-        model = self._ensure_model()
+        resolved_model_name = model_name or self.model_name
+        model = self._ensure_model(resolved_model_name)
+        should_use_ref = self._should_use_ref(resolved_model_name, use_ref=use_ref)
+        resolved_ref_audio = ref_audio if ref_audio is not None else self._resolve_default_ref_audio()
+        resolved_ref_text = ref_text if ref_text is not None else settings.default_ref_text
+        resolved_instruct = instruct
+        if not resolved_instruct and self._is_voice_design_model(resolved_model_name):
+            resolved_instruct = voice
         audio, sample_rate = self._generate_waveform(
             model=model,
             text=text,
             voice=voice or settings.default_voice,
             speed=speed,
             lang_code=settings.default_lang_code,
+            ref_audio=resolved_ref_audio if should_use_ref else None,
+            ref_text=resolved_ref_text if should_use_ref else None,
+            instruct=resolved_instruct,
         )
         normalized_format = normalize_response_format(response_format)
         return encode_audio(audio=audio, sample_rate=sample_rate, response_format=normalized_format)
@@ -69,6 +86,9 @@ class TTSBackend:
         voice: str,
         speed: float,
         lang_code: str,
+        ref_audio: str | None,
+        ref_text: str | None,
+        instruct: str | None,
     ) -> tuple[np.ndarray, int]:
         try:
             from mlx_audio.tts.generate import generate_audio
@@ -80,17 +100,27 @@ class TTSBackend:
         base_temp_dir = ensure_temp_dir()
         temp_dir = Path(tempfile.mkdtemp(prefix="openclaw-tts-", dir=str(base_temp_dir)))
         file_prefix = temp_dir / "speech"
-        result = generate_audio(
-            model=model,
-            text=text,
-            voice=voice,
-            speed=speed,
-            lang_code=lang_code,
-            file_prefix=str(file_prefix),
-            audio_format="wav",
-            join_audio=True,
-            verbose=False,
-        )
+        captured = io.StringIO()
+        kwargs: dict[str, Any] = {
+            "model": model,
+            "text": text,
+            "voice": voice,
+            "speed": speed,
+            "lang_code": lang_code,
+            "stt_model": settings.whisper_model,
+            "file_prefix": str(file_prefix),
+            "audio_format": "wav",
+            "join_audio": True,
+            "verbose": False,
+        }
+        if ref_audio:
+            kwargs["ref_audio"] = ref_audio
+        if ref_text:
+            kwargs["ref_text"] = ref_text
+        if instruct:
+            kwargs["instruct"] = instruct
+        with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
+            result = generate_audio(**kwargs)
 
         if isinstance(result, np.ndarray):
             return result, self.sample_rate
@@ -117,7 +147,30 @@ class TTSBackend:
                 audio, sample_rate = sf.read(candidate, dtype="float32")
                 return np.asarray(audio), sample_rate
 
+        details = captured.getvalue().strip()
+        if details:
+            raise RuntimeError(
+                "mlx-audio did not return a waveform or output file. "
+                f"Underlying output: {details}"
+            )
         raise RuntimeError("mlx-audio did not return a waveform or output file.")
+
+    def _resolve_default_ref_audio(self) -> str | None:
+        if not settings.default_ref_audio:
+            return None
+        ref_path = Path(settings.default_ref_audio).expanduser()
+        if ref_path.exists():
+            return str(ref_path.resolve())
+        return None
+
+    def _should_use_ref(self, model_name: str, *, use_ref: bool | None) -> bool:
+        if use_ref is not None:
+            return use_ref
+        return not self._is_voice_design_model(model_name)
+
+    @staticmethod
+    def _is_voice_design_model(model_name: str) -> bool:
+        return "voicedesign" in model_name.lower()
 
 
 class WhisperBackend:
